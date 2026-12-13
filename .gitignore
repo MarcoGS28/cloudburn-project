@@ -1,0 +1,32 @@
+# Variables de entorno y credenciales (NUNCA subir a Git)
+.env
+.env.*
+*.pem
+*.key
+.aws/
+
+# Node / Frontend / CDK
+node_modules/
+dist/
+build/
+.vite/
+cdk.out/
+*.js.map
+*.d.ts
+!infra/bin/*.d.ts
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
