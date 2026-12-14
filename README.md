@@ -1,12 +1,12 @@
-# CloudBurn: 8 Días en Producción
+# CloudBurn: 6 Días en Producción
 
 Aplicación web interactiva de simulación enfocada en la toma de decisiones sobre infraestructura, seguridad y control de costos en la nube.
 
 ## Descripción general
 
-Quienes inician en el desarrollo sobre servicios en la nube suelen enfrentar riesgos concretos al configurar recursos en producción, como gastos inesperados, permisos excesivos o caídas por picos de demanda. **CloudBurn: 8 Días en Producción** plantea un entorno controlado de entrenamiento en formato de juego por turnos.
+Quienes inician en el desarrollo sobre servicios en la nube suelen enfrentar riesgos concretos al configurar recursos en producción, como gastos inesperados, permisos excesivos o caídas por picos de demanda. **CloudBurn: 6 Días en Producción** plantea un entorno controlado de entrenamiento en formato de juego por turnos.
 
-El usuario asume la administración técnica de una empresa emergente durante ocho días consecutivos. En cada jornada debe responder a un incidente realista eligiendo entre tres alternativas con consecuencias directas sobre tres indicadores principales: **Presupuesto**, **Seguridad** y **Estabilidad**.
+El usuario asume la administración técnica de una empresa emergente durante una semana laboral de seis días (lunes a sábado, con jornadas de doble alerta en momentos clave). En cada incidente debe elegir entre tres alternativas con consecuencias directas sobre tres indicadores principales: **Presupuesto**, **Seguridad** y **Estabilidad**, contando además con pistas y comentarios en tiempo real de su compañero de guardia.
 
 ### Funcionalidades principales
 
