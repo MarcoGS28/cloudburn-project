@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+body {
+  font-family: "Space Grotesk", system-ui, sans-serif;
+  background-color: #E8E2D5;
+  color: #1E1C14;
+}
+
+.hardware-shadow {
+  box-shadow: 3px 3px 0px #23201D;
+}
+
+.hardware-shadow-sm {
+  box-shadow: 2px 2px 0px #23201D;
+}
+
+.hardware-btn {
+  box-shadow: 0 3px 0 #23201D;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+}
+
+.hardware-btn:hover:not(:disabled) {
+  background-color: #FFFDF8;
+}
+
+.hardware-btn:active:not(:disabled),
+.hardware-btn.is-pressed {
+  transform: translateY(3px);
+  box-shadow: 0 0px 0 #23201D;
+}
+
+.screw-head {
+  background: radial-gradient(circle at 35% 35%, #F4EDE0 0%, #BFB7A8 70%, #8D7168 100%);
+}
+
+@keyframes pulse-led {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.led-pulse {
+  animation: pulse-led 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
