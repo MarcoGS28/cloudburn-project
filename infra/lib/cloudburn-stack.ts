@@ -5,6 +5,7 @@ import * as integrations from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -24,8 +25,21 @@ export class CloudBurnStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 
-    // Retencion corta de logs para evitar almacenamiento innecesario.
+    // Tabla cache bajo demanda para reutilizar respuestas de Amazon Bedrock a costo $0.
+    const aiCacheTable = new dynamodb.Table(this, "CloudBurnAiCacheTable", {
+      tableName: "CloudBurnAiCache",
+      partitionKey: { name: "cacheKey", type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    // Retencion corta de logs (7 dias) para evitar almacenamiento innecesario.
     const gameLogGroup = new logs.LogGroup(this, "GameApiLogGroup", {
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    const aiLogGroup = new logs.LogGroup(this, "AiPostMortemLogGroup", {
       retention: logs.RetentionDays.ONE_WEEK,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
@@ -44,8 +58,33 @@ export class CloudBurnStack extends cdk.Stack {
       },
     });
 
-    // Permiso IAM minimo: solo lectura y escritura sobre la tabla CloudBurnRuns.
+    // Lambda dedicada al Post-Mortem IA (Bedrock Nova Lite + cache + respaldo).
+    const bedrockModelId = "amazon.nova-lite-v1:0";
+    const aiFunction = new lambda.Function(this, "AiPostMortemFunction", {
+      runtime: lambda.Runtime.PYTHON_3_12,
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 128,
+      timeout: cdk.Duration.seconds(15),
+      handler: "ai_handler.lambda_handler",
+      code: lambda.Code.fromAsset(path.join(__dirname, "../../backend")),
+      logGroup: aiLogGroup,
+      environment: {
+        AI_CACHE_TABLE_NAME: aiCacheTable.tableName,
+        BEDROCK_MODEL_ID: bedrockModelId,
+      },
+    });
+
+    // Permisos IAM minimos separados por funcion.
     runsTable.grantReadWriteData(gameFunction);
+    aiCacheTable.grantReadWriteData(aiFunction);
+    aiFunction.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["bedrock:InvokeModel"],
+        resources: [
+          `arn:aws:bedrock:${this.region}::foundation-model/${bedrockModelId}`,
+        ],
+      })
+    );
 
     // API HTTP publica para el frontend de CloudBurn.
     const httpApi = new apigwv2.HttpApi(this, "CloudBurnHttpApi", {
@@ -64,6 +103,11 @@ export class CloudBurnStack extends cdk.Stack {
     const gameIntegration = new integrations.HttpLambdaIntegration(
       "GameLambdaIntegration",
       gameFunction
+    );
+
+    const aiIntegration = new integrations.HttpLambdaIntegration(
+      "AiLambdaIntegration",
+      aiFunction
     );
 
     httpApi.addRoutes({
@@ -94,6 +138,12 @@ export class CloudBurnStack extends cdk.Stack {
       path: "/stats",
       methods: [apigwv2.HttpMethod.GET],
       integration: gameIntegration,
+    });
+
+    httpApi.addRoutes({
+      path: "/postmortem",
+      methods: [apigwv2.HttpMethod.POST],
+      integration: aiIntegration,
     });
 
     // Bucket privado de S3 para alojar los archivos estaticos del frontend React.
@@ -151,6 +201,11 @@ export class CloudBurnStack extends cdk.Stack {
     new cdk.CfnOutput(this, "RunsTableName", {
       value: runsTable.tableName,
       description: "Tabla DynamoDB de partidas y ranking",
+    });
+
+    new cdk.CfnOutput(this, "AiCacheTableName", {
+      value: aiCacheTable.tableName,
+      description: "Tabla DynamoDB de cache para respuestas de Amazon Bedrock",
     });
 
     new cdk.CfnOutput(this, "Region", {
