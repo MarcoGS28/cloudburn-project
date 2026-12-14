@@ -12,9 +12,11 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from scenarios import (
-    DAYS_PER_RUN,
+    DAILY_INCIDENTS,
+    FREE_INCIDENTS,
     INITIAL_STAT,
     SCENARIOS_BY_ID,
+    TOTAL_DAYS,
     evaluate_run,
     select_scenarios,
     utc_today_str,
@@ -85,7 +87,8 @@ def handle_get_scenarios(query_params: dict) -> dict:
         {
             "mode": mode,
             "date": date_str,
-            "days": DAYS_PER_RUN,
+            "days": FREE_INCIDENTS if mode == "free" else TOTAL_DAYS,
+            "incidents": FREE_INCIDENTS if mode == "free" else DAILY_INCIDENTS,
             "initialStats": {
                 "budget": INITIAL_STAT,
                 "security": INITIAL_STAT,
@@ -119,17 +122,44 @@ def update_telemetry(survived: bool, verified_decisions: list[dict]) -> None:
         )
 
 
-def compute_daily_position(date_str: str, run_id: str) -> int | None:
-    """Calcula la posicion del jugador dentro del ranking del Reto del Dia."""
+def fetch_deduped_daily_entries(date_str: str, limit: int = 20) -> list[dict]:
+    """Devuelve el ranking diario conservando solo el mejor puntaje por alias."""
     response = _runs_table.query(
         KeyConditionExpression=Key("pk").eq(f"DAILY#{date_str}"),
         ScanIndexForward=False,
-        ProjectionExpression="runId",
-        Limit=100,
+        Limit=200,
     )
-    for idx, item in enumerate(response.get("Items", []), start=1):
-        if item.get("runId") == run_id:
-            return idx
+    seen_aliases: set[str] = set()
+    entries = []
+    for item in response.get("Items", []):
+        alias = str(item.get("alias", "operador_anon"))
+        alias_key = alias.strip().lower()
+        if alias_key in seen_aliases:
+            continue
+        seen_aliases.add(alias_key)
+        entries.append(
+            {
+                "pos": len(entries) + 1,
+                "runId": item.get("runId"),
+                "alias": alias,
+                "rankTitle": item.get("rankTitle"),
+                "rankShort": item.get("rankShort"),
+                "score": item.get("score", 0),
+                "survived": item.get("survived", False),
+                "createdAt": item.get("createdAt"),
+            }
+        )
+        if len(entries) >= limit:
+            break
+    return entries
+
+
+def compute_daily_position(date_str: str, alias: str) -> int | None:
+    """Calcula la posicion del alias dentro del ranking deduplicado del dia."""
+    target_key = alias.strip().lower()
+    for entry in fetch_deduped_daily_entries(date_str, limit=100):
+        if entry["alias"].strip().lower() == target_key:
+            return entry["pos"]
     return None
 
 
@@ -158,7 +188,7 @@ def handle_post_run(body_str: str) -> dict:
         elapsed_seconds = 180
 
     try:
-        result = evaluate_run(decisions, elapsed_seconds)
+        result = evaluate_run(decisions, elapsed_seconds, mode=mode)
     except ValueError as err:
         return json_response(400, {"error": str(err)})
 
@@ -192,7 +222,7 @@ def handle_post_run(body_str: str) -> dict:
 
     _runs_table.put_item(Item=item)
     update_telemetry(result["survived"], result["verifiedDecisions"])
-    position = compute_daily_position(date_str, run_id) if mode == "daily" else None
+    position = compute_daily_position(date_str, alias) if mode == "daily" else None
 
     return json_response(
         201,
@@ -217,27 +247,7 @@ def handle_get_leaderboard(query_params: dict) -> dict:
     except ValueError:
         limit = 20
 
-    response = _runs_table.query(
-        KeyConditionExpression=Key("pk").eq(f"DAILY#{date_str}"),
-        ScanIndexForward=False,
-        Limit=limit,
-    )
-
-    entries = []
-    for idx, item in enumerate(response.get("Items", []), start=1):
-        entries.append(
-            {
-                "pos": idx,
-                "runId": item.get("runId"),
-                "alias": item.get("alias"),
-                "rankTitle": item.get("rankTitle"),
-                "rankShort": item.get("rankShort"),
-                "score": item.get("score", 0),
-                "survived": item.get("survived", False),
-                "createdAt": item.get("createdAt"),
-            }
-        )
-
+    entries = fetch_deduped_daily_entries(date_str, limit=limit)
     return json_response(200, {"date": date_str, "entries": entries})
 
 

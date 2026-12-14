@@ -1,63 +1,146 @@
-"""Mazo de 16 crisis reales de AWS y reglas de puntaje para CloudBurn."""
+"""Mazo de 16 crisis reales de AWS, pistas de Beto y modos Rutina (6 dias) / Practica Previa (3 alertas)."""
 
 from datetime import datetime, timezone
 import random
 
 INITIAL_STAT = 75
-DAYS_PER_RUN = 8
+TOTAL_DAYS = 6
+DAILY_INCIDENTS = 8
+FREE_INCIDENTS = 3
 
-# Mazo organizado en 4 pilares (4 crisis cada uno) para garantizar partidas equilibradas.
+# Agenda laboral de Lunes a Sabado (6 dias con 8 alertas; algunos dias tienen doble susto).
+WEEK_SCHEDULE = [
+    {
+        "dayNumber": 1,
+        "dayName": "LUNES",
+        "betoIntro": (
+            "¡Hoy es nuestro primer día! Todo parece perfecto... espera, ¿qué está parpadeando ahí? "
+            "¡Tenemos un 3312! ¡3312! ¡Aaaahhh! Mira el monitor."
+        ),
+    },
+    {
+        "dayNumber": 2,
+        "dayName": "MARTES",
+        "betoIntro": (
+            "Sobrevivimos al lunes, qué alivio... aunque acaba de entrar un mensaje urgente "
+            "por el chat de la empresa. ¡Échale un ojo antes de que escale!"
+        ),
+    },
+    {
+        "dayNumber": 3,
+        "dayName": "MIÉRCOLES",
+        "betoIntro": (
+            "Mitad de semana y mi café apenas está tibio... oye, saltó una alerta fea en la consola. "
+            "¿Qué hacemos?"
+        ),
+    },
+    {
+        "dayNumber": 3,
+        "dayName": "MIÉRCOLES",
+        "betoIntro": (
+            "¡¿Otra vez?! No hemos terminado el miércoles y ya sonó otra alarma en el tablero. "
+            "Dime que tienes un plan..."
+        ),
+    },
+    {
+        "dayNumber": 4,
+        "dayName": "JUEVES",
+        "betoIntro": (
+            "Hoy el equipo de finanzas y seguridad se puso a revisar toda la cuenta de AWS. "
+            "Mira lo que acaban de reportarnos."
+        ),
+    },
+    {
+        "dayNumber": 5,
+        "dayName": "VIERNES",
+        "betoIntro": (
+            "¡Viernes de despliegue! Juré que hoy salíamos temprano, pero producción nunca perdona. "
+            "Llegó esta alerta."
+        ),
+    },
+    {
+        "dayNumber": 5,
+        "dayName": "VIERNES",
+        "betoIntro": (
+            "Ya estaba apagando mi monitor para irme y cayó un segundo susto de viernes... "
+            "¡aguantemos juntos este golpe!"
+        ),
+    },
+    {
+        "dayNumber": 6,
+        "dayName": "SÁBADO",
+        "betoIntro": (
+            "Último día de guardia antes de la reunión con los inversores. "
+            "Si resolvemos esto bien, cerramos la semana con broche de oro."
+        ),
+    },
+]
+
+PRACTICE_INTROS = [
+    "¡Bienvenido al calentamiento! Probemos con una alerta real para que te familiarices con la consola.",
+    "¡Bien! Vamos con la segunda alerta de práctica. Recuerda que puedes pedirme una pista si dudas.",
+    "Última alerta de práctica previa. Después de esto ya estás listo para iniciar la rutina de 6 días.",
+]
+
+# Mazo de 16 crisis reales de AWS (4 por pilar), con opciones de longitud equilibrada.
 SCENARIOS = [
     # --- PILAR 1: SEGURIDAD E IDENTIDADES ---
     {
         "id": "sec-01",
         "pillar": "security",
-        "title": "Llaves de AWS filtradas en GitHub público",
+        "title": "Llaves de AWS IAM filtradas en GitHub público",
         "category": "FUGA DE CLAVES",
         "node": "ai_security",
         "sender": "DIEGO · BECARIO",
         "prompt": (
-            "\"Subí el código al repositorio público para pedir ayuda y olvidé quitar "
-            "las llaves de AWS. Ya nos llegaron alertas de máquinas desconocidas minando cripto.\""
+            "\"Hoy en la mañana subí el código del backend a un repositorio público en GitHub "
+            "para pedir ayuda y olvidé quitar nuestras access keys de AWS IAM. Ya detectaron "
+            "instancias Amazon EC2 desconocidas minando criptomonedas en nuestra cuenta.\""
+        ),
+        "hint": (
+            "Recuerda que una llave expuesta en internet la copian bots en segundos, aunque "
+            "borres el archivo después... yo la cortaría de inmediato y usaría accesos temporales, o eso creo yo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Revocar las llaves ahora mismo y cambiar a sesiones temporales con roles IAM",
+                "label": "Revocar las llaves en AWS IAM ahora y pasar a roles con aws login",
                 "quality": "best",
                 "effects": {"budget": -5, "security": 15, "stability": 5},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Cortaste el acceso en minutos y evitaste una factura de pesadilla.",
-                "awsServices": ["AWS IAM", "aws login"],
+                "reaction": "Cortaste el acceso en minutos y detuviste la minería antes de vaciar la cuenta.",
+                "awsServices": ["AWS IAM", "aws login", "AWS CloudTrail"],
                 "awsLesson": (
-                    "Nunca guardes access keys en repositorios ni archivos locales. "
-                    "Usa roles con credenciales temporales que expiran solas y audita en CloudTrail."
+                    "En AWS nunca se guardan access keys permanentes en código ni repositorios. "
+                    "Los roles de AWS IAM y aws login entregan credenciales temporales que expiran solas, "
+                    "y AWS CloudTrail te permite auditar qué instancias se crearon sin permiso."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Borrar el último commit en GitHub y esperar que nadie haya copiado las claves",
+                "label": "Borrar el último commit en GitHub y limpiar el historial esperando que nadie copiara las claves de IAM",
                 "quality": "risky",
                 "effects": {"budget": -25, "security": -30, "stability": -10},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Los bots escanean GitHub en segundos; borrar el commit no sirvió de nada.",
-                "awsServices": ["AWS IAM", "CloudTrail"],
+                "reaction": "Los bots escanean GitHub en menos de un minuto; las máquinas EC2 siguieron cobrando.",
+                "awsServices": ["AWS IAM", "Amazon EC2", "AWS CloudTrail"],
                 "awsLesson": (
-                    "Una llave publicada se considera comprometida para siempre. "
-                    "Debe desactivarse de inmediato y reemplazarse por credenciales temporales."
+                    "Una llave publicada queda comprometida para siempre, incluso tras borrar el commit. "
+                    "Siempre debes desactivarla de inmediato en AWS IAM y revisar AWS CloudTrail "
+                    "para eliminar recursos no autorizados."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Poner el repositorio en privado y rotar las llaves hasta el lunes",
+                "label": "Cambiar el repositorio a privado hoy mismo y programar la rotación de llaves en IAM el lunes",
                 "quality": "tradeoff",
                 "effects": {"budget": -15, "security": -10, "stability": 0},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Frenaste nuevos curiosos, pero quien ya tenía la clave siguió consumiendo saldo.",
+                "reaction": "Frenaste a nuevos curiosos, pero quien ya tenía la llave siguió gastando saldo.",
                 "awsServices": ["AWS IAM", "AWS Budgets"],
                 "awsLesson": (
-                    "Ocultar el repositorio no revoca credenciales robadas. "
-                    "La rotación inmediata y el uso de roles temporales eliminan el riesgo."
+                    "Hacer privado el repositorio no invalida una clave ya robada. "
+                    "La respuesta segura es revocarla al instante en AWS IAM y mantener alertas en AWS Budgets."
                 ),
             },
         ],
@@ -65,52 +148,58 @@ SCENARIOS = [
     {
         "id": "sec-02",
         "pillar": "security",
-        "title": "Bucket de archivos de clientes abierto al público",
+        "title": "Bucket de Amazon S3 con facturas abierto al público",
         "category": "DATOS EXPUESTOS",
         "node": "data",
         "sender": "VALERIA · SOPORTE",
         "prompt": (
-            "\"Un cliente descubrió que cambiando el número en el enlace de su factura "
-            "puede descargar las facturas de todos los demás usuarios sin iniciar sesión.\""
+            "\"Un cliente nos escribió alarmado: guardamos las facturas PDF en un bucket de "
+            "Amazon S3 con acceso público y, cambiando un número en el enlace, cualquiera puede "
+            "descargar las facturas de otros clientes.\""
+        ),
+        "hint": (
+            "Recuerda que en S3 lo primero es bloquear el acceso público directo; esconder nombres "
+            "no sirve de mucho y cerrar descargas molesta a los clientes... al menos eso recuerdo del curso."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Bloquear el acceso público del bucket y entregar solo archivos estáticos vía CDN",
+                "label": "Bloquear acceso público en Amazon S3 y servir la web con Amazon CloudFront (OAC)",
                 "quality": "best",
                 "effects": {"budget": 0, "security": 15, "stability": 5},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Cerraste la fuga sin tirar la página y las facturas quedaron protegidas.",
+                "reaction": "Cerraste la fuga sin tirar la app y los archivos privados quedaron protegidos.",
                 "awsServices": ["Amazon S3", "Amazon CloudFront"],
                 "awsLesson": (
-                    "Mantén tus buckets de S3 privados con Block Public Access activado. "
-                    "Usa CloudFront con OAC para web pública y URLs firmadas para archivos privados."
+                    "Los buckets de Amazon S3 deben permanecer privados con Block Public Access activado. "
+                    "Usa Amazon CloudFront con OAC para archivos públicos de la web y URLs prefirmadas "
+                    "temporales para documentos privados como facturas."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Cambiar los nombres de archivo a códigos largos para que sean difíciles de adivinar",
+                "label": "Renombrar todos los PDF en Amazon S3 con códigos aleatorios largos para que nadie los adivine",
                 "quality": "tradeoff",
                 "effects": {"budget": 0, "security": -15, "stability": 5},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Redujiste el problema a simple vista, pero el almacenamiento sigue abierto.",
-                "awsServices": ["Amazon S3"],
+                "reaction": "Lo hiciste menos obvio, pero el bucket S3 sigue expuesto en internet.",
+                "awsServices": ["Amazon S3", "AWS IAM"],
                 "awsLesson": (
-                    "Ocultar nombres no equivale a seguridad. "
-                    "Los datos sensibles siempre deben protegerse con políticas IAM y acceso privado."
+                    "Ocultar nombres no es seguridad real. En Amazon S3 el control de acceso "
+                    "debe aplicarse con Block Public Access y políticas explícitas de AWS IAM."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Desactivar por completo las descargas de facturas durante una semana",
+                "label": "Borrar el bucket de Amazon S3 y pausar las facturas esta semana",
                 "quality": "risky",
                 "effects": {"budget": -5, "security": 10, "stability": -25},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Nadie robó archivos, pero soporte se inundó de quejas por falta de servicio.",
+                "reaction": "Nadie vio facturas ajenas, pero el soporte colapsó con clientes reclamando.",
                 "awsServices": ["Amazon S3", "AWS Lambda"],
                 "awsLesson": (
-                    "Bloquear toda una función daña la experiencia del usuario. "
-                    "S3 permite restringir el acceso y generar enlaces temporales en minutos."
+                    "No necesitas apagar el servicio para corregir permisos. Amazon S3 permite "
+                    "bloquear acceso público en segundos y entregar enlaces temporales con AWS Lambda."
                 ),
             },
         ],
@@ -118,52 +207,57 @@ SCENARIOS = [
     {
         "id": "sec-03",
         "pillar": "security",
-        "title": "Permisos totales para un colaborador temporal",
+        "title": "Acceso administrador total en AWS para un colaborador temporal",
         "category": "PERMISOS IAM",
         "node": "ai_security",
         "sender": "SOFÍA · CEO",
         "prompt": (
-            "\"Contratamos a un diseñador externo por tres días para subir banners. "
-            "Me pide acceso administrador a toda la cuenta de AWS para avanzar más rápido.\""
+            "\"Contratamos a un diseñador externo por tres días para subir banners a Amazon S3. "
+            "Me pidió acceso de administrador completo a toda la cuenta de AWS para no depender de nadie.\""
+        ),
+        "hint": (
+            "Recuerda el principio de mínimo privilegio en IAM: dale solo permiso sobre esa carpeta "
+            "de banners, ni más ni menos... o eso creo yo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Crear un rol limitado que solo permita subir imágenes en la carpeta de banners",
+                "label": "Asignarle un rol en AWS IAM limitado solo a subir archivos en la carpeta de banners de S3",
                 "quality": "best",
                 "effects": {"budget": 0, "security": 15, "stability": 5},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "El diseñador trabajó sin trabas y tu base de datos siguió intacta.",
+                "reaction": "El diseñador subió todo sin trabas y tus bases de datos quedaron blindadas.",
                 "awsServices": ["AWS IAM", "Amazon S3"],
                 "awsLesson": (
-                    "Aplica siempre el principio de mínimo privilegio: otorga solo las acciones "
-                    "exactas sobre los recursos necesarios y durante el tiempo necesario."
+                    "El principio de mínimo privilegio en AWS IAM consiste en otorgar únicamente "
+                    "las acciones exactas (como s3:PutObject) sobre un recurso específico, "
+                    "evitando que un error humano afecte el resto del proyecto."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Darle acceso de administrador por tres días confiando en que no toque lo demás",
+                "label": "Darle permiso administrador por tres días confiando en que solo abra S3",
                 "quality": "risky",
                 "effects": {"budget": -15, "security": -30, "stability": -10},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Por accidente borró una tabla de pruebas que compartía ambiente con producción.",
+                "reaction": "Al explorar la consola borró por accidente una tabla de DynamoDB de pruebas.",
                 "awsServices": ["AWS IAM", "Proyectos AWS"],
                 "awsLesson": (
-                    "El exceso de permisos convierte cualquier error humano en un incidente grave. "
-                    "Separa proyectos y limita roles desde el primer día."
+                    "Entregar permisos totales convierte cualquier clic equivocado en una pérdida grave. "
+                    "Aísla aplicaciones en proyectos de AWS y limita los roles desde el primer minuto."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Pedirle que te mande todo por correo y subir cada imagen tú manualmente",
+                "label": "Evitar darle acceso a la cuenta AWS y pedirle que envíe cada imagen por correo para subirla tú",
                 "quality": "tradeoff",
                 "effects": {"budget": 0, "security": 5, "stability": -10},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "La cuenta quedó segura, pero te convertiste en cuello de botella del equipo.",
-                "awsServices": ["AWS IAM"],
+                "reaction": "La cuenta estuvo a salvo, pero perdiste medio día haciendo entregas manuales.",
+                "awsServices": ["AWS IAM", "Amazon S3"],
                 "awsLesson": (
-                    "La seguridad no debe frenar al equipo. "
-                    "Los roles acotados permiten delegar tareas con riesgo controlado."
+                    "Una buena configuración de AWS IAM protege la cuenta sin frenar al equipo. "
+                    "Los roles acotados permiten delegar tareas con seguridad."
                 ),
             },
         ],
@@ -171,52 +265,57 @@ SCENARIOS = [
     {
         "id": "sec-04",
         "pillar": "security",
-        "title": "Intento de acceso sospechoso sin segundo factor",
+        "title": "Intentos de acceso sospechosos sin MFA activado",
         "category": "ACCESO CRÍTICO",
         "node": "ai_security",
         "sender": "ALERTA · SEGURIDAD",
         "prompt": (
-            "\"Detectamos tres intentos fallidos de inicio de sesión desde otro continente "
-            "en la cuenta principal del proyecto, y nadie activó la verificación en dos pasos.\""
+            "\"Esta madrugada se registraron varios intentos fallidos de inicio de sesión desde "
+            "otro país en nuestro AWS Builder ID principal, y todavía no tenemos MFA activado.\""
+        ),
+        "hint": (
+            "Recuerda que una sola contraseña se puede filtrar... en la clase insistieron en activar "
+            "el segundo factor y registrar dos dispositivos por si pierdes el celular, creo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Activar MFA con dos dispositivos registrados y revisar la actividad reciente",
+                "label": "Activar MFA en AWS Builder ID con dos dispositivos de respaldo y auditar en AWS CloudTrail",
                 "quality": "best",
                 "effects": {"budget": 0, "security": 15, "stability": 5},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Blíndaste la puerta principal y confirmaste que no hubo cambios no autorizados.",
-                "awsServices": ["AWS Builder ID", "MFA", "CloudTrail"],
+                "reaction": "Cerraste el acceso con doble factor y verificaste que no hubo cambios en la cuenta.",
+                "awsServices": ["AWS Builder ID", "MFA", "AWS CloudTrail"],
                 "awsLesson": (
-                    "Activa MFA en tu cuenta desde el día uno y registra un segundo dispositivo "
-                    "de respaldo para evitar quedar fuera si pierdes tu teléfono."
+                    "La autenticación multifactor (MFA) protege tu AWS Builder ID combinando "
+                    "contraseña con una app autenticadora o llave física. Registrar dos dispositivos "
+                    "evita perder acceso si extravías el principal."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Cambiar únicamente la contraseña por una frase más larga",
+                "label": "Cambiar la contraseña del correo y del AWS Builder ID por una frase más larga sin activar MFA",
                 "quality": "tradeoff",
                 "effects": {"budget": 0, "security": -10, "stability": 0},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Mejoraste la contraseña, pero si alguien logra robarla volverá a entrar.",
+                "reaction": "Ganaste tiempo, pero ante cualquier phishing volverán a entrar directo.",
                 "awsServices": ["MFA", "AWS IAM"],
                 "awsLesson": (
-                    "Una contraseña sola nunca es suficiente para cuentas en la nube. "
-                    "El segundo factor bloquea la mayoría de ataques de credenciales."
+                    "Una contraseña sola nunca es suficiente para administrar infraestructura en AWS. "
+                    "Activar MFA bloquea la gran mayoría de ataques de credenciales."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Ignorar el aviso porque al final no lograron iniciar sesión",
+                "label": "Ignorar el aviso porque al final no lograron entrar",
                 "quality": "risky",
                 "effects": {"budget": -15, "security": -30, "stability": -10},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Dos horas después lograron entrar por relleno de credenciales y alteraron rutas.",
-                "awsServices": ["MFA", "CloudTrail"],
+                "reaction": "Horas después lograron entrar por relleno de contraseñas y modificaron rutas.",
+                "awsServices": ["MFA", "AWS CloudTrail"],
                 "awsLesson": (
-                    "Los intentos repetidos son la señal previa a una intrusión. "
-                    "Configurar MFA y monitorear eventos evita perder el control del proyecto."
+                    "Los intentos fallidos repetidos suelen anticipar una intrusión real. "
+                    "Activar MFA de inmediato y revisar AWS CloudTrail previene pérdidas mayores."
                 ),
             },
         ],
@@ -225,52 +324,58 @@ SCENARIOS = [
     {
         "id": "fin-01",
         "pillar": "finops",
-        "title": "Función Lambda atrapada en un bucle infinito",
+        "title": "AWS Lambda disparándose en bucle infinito sobre Amazon S3",
         "category": "COSTO DISPARADO",
         "node": "compute",
         "sender": "ALERTA · BILLING",
         "prompt": (
-            "\"Una función que procesa archivos subidos guarda el resultado en el mismo bucket "
-            "y vuelve a dispararse sola. Lleva 80,000 ejecuciones en veinte minutos.\""
+            "\"Al revisar la consola vimos que una función AWS Lambda que procesa imágenes "
+            "guarda el resultado en el mismo bucket de Amazon S3 que la activa. Se volvió a llamar "
+            "80,000 veces en veinte minutos.\""
+        ),
+        "hint": (
+            "Si Lambda escucha cambios en S3 y escribe en la misma carpeta, nunca para de ejecutarse... "
+            "separar entrada y salida más poner alertas de gasto suena lógico, ¿no?"
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Separar carpetas de entrada y salida, poner tope de concurrencia y crear alerta de gasto",
+                "label": "Separar carpetas en Amazon S3, limitar concurrencia en Lambda y activar AWS Budgets",
                 "quality": "best",
                 "effects": {"budget": 10, "security": 5, "stability": 10},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Detuviste el bucle de raíz y protegiste el presupuesto para el resto del mes.",
+                "reaction": "Cortaste el bucle de raíz y dejaste alertas de gasto cuidando tus créditos.",
                 "awsServices": ["AWS Lambda", "Amazon S3", "AWS Budgets"],
                 "awsLesson": (
-                    "Un evento recursivo en serverless dispara costos rápido. "
-                    "Usa prefijos separados, alertas en AWS Budgets y detección de bucles."
+                    "Un disparador recursivo entre Amazon S3 y AWS Lambda puede multiplicar costos en minutos. "
+                    "Separa carpetas de entrada/salida, usa límites de concurrencia y configura "
+                    "alertas preventivas en AWS Budgets."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Borrar la función por completo sin revisar qué disparó el evento",
+                "label": "Eliminar la función de AWS Lambda de inmediato sin revisar CloudWatch ni arreglar el disparador",
                 "quality": "tradeoff",
                 "effects": {"budget": 5, "security": 0, "stability": -20},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Frenaste el gasto al instante, pero dejaste sin procesar todos los archivos nuevos.",
-                "awsServices": ["AWS Lambda", "CloudWatch"],
+                "reaction": "Frenaste el gasto al instante, pero dejaron de procesarse las fotos de clientes.",
+                "awsServices": ["AWS Lambda", "Amazon CloudWatch"],
                 "awsLesson": (
-                    "Desactivar sin corregir la causa interrumpe el servicio. "
-                    "Revisar los logs en CloudWatch permite arreglar el disparador en minutos."
+                    "Eliminar el servicio sin diagnosticar deja la app rota. "
+                    "Revisar Amazon CloudWatch Logs permite identificar el bucle y corregirlo sin perder funcionalidad."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Subir la memoria de la función para que termine más rápido el trabajo acumulado",
+                "label": "Subir la memoria de AWS Lambda al máximo para que procese más rápido toda la cola acumulada",
                 "quality": "risky",
                 "effects": {"budget": -35, "security": 0, "stability": -10},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Solo lograste que el bucle infinito quemara saldo el doble de rápido.",
+                "reaction": "Solo conseguiste que el bucle infinito quemara saldo el doble de rápido.",
                 "awsServices": ["AWS Lambda", "AWS Budgets"],
                 "awsLesson": (
-                    "Más recursos sobre un proceso en bucle multiplican el costo. "
-                    "Configura presupuestos con alertas tempranas al 50%, 80% y 100%."
+                    "AWS Lambda cobra por tiempo multiplicado por memoria. Darle más memoria a un bucle "
+                    "infinito dispara el gasto; siempre corrige el disparador y vigila tu saldo en AWS Budgets."
                 ),
             },
         ],
@@ -278,52 +383,58 @@ SCENARIOS = [
     {
         "id": "fin-02",
         "pillar": "finops",
-        "title": "Servidores grandes encendidos las 24 horas",
+        "title": "Instancias Amazon EC2 grandes encendidas 24/7 sin tráfico",
         "category": "PRESUPUESTO",
         "node": "compute",
         "sender": "SOFÍA · CEO",
         "prompt": (
-            "\"Nuestra app interna de reportes solo se usa dos horas al día, pero estamos "
-            "pagando dos servidores grandes encendidos toda la madrugada y fines de semana.\""
+            "\"Hoy en la mañana revisamos el gasto del mes: nuestra herramienta de reportes "
+            "solo se usa dos horas al día, pero tenemos dos instancias grandes de Amazon EC2 "
+            "encendidas toda la madrugada y fines de semana.\""
+        ),
+        "hint": (
+            "Recuerda que EC2 cobra por cada hora que está prendida aunque nadie entre... "
+            "para algo que se usa poquito al día, creo que serverless salía mucho más barato."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Migrar los reportes a funciones serverless para pagar únicamente por cada ejecución",
+                "label": "Migrar los reportes a AWS Lambda + Amazon API Gateway para pagar únicamente por cada ejecución real",
                 "quality": "best",
                 "effects": {"budget": 15, "security": 5, "stability": 5},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "La factura mensual bajó más de 80% sin que nadie notara cambios negativos.",
-                "awsServices": ["AWS Lambda", "API Gateway"],
+                "reaction": "Bajaste el gasto de cómputo en más de 80% y los reportes siguen saliendo al instante.",
+                "awsServices": ["AWS Lambda", "Amazon API Gateway"],
                 "awsLesson": (
-                    "En cargas esporádicas, el modelo serverless evita pagar capacidad ociosa "
-                    "y escala de forma automática cuando llegan solicitudes."
+                    "Amazon EC2 cobra por hora encendida incluso si el servidor está ocioso. "
+                    "Para cargas esporádicas, AWS Lambda detrás de Amazon API Gateway cuesta $0 "
+                    "cuando nadie lo usa y entra en la capa gratuita mensual."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Apagar manualmente los servidores cada tarde y prenderlos al llegar a la oficina",
+                "label": "Apagar las instancias EC2 manualmente cada tarde en consola",
                 "quality": "tradeoff",
                 "effects": {"budget": 5, "security": 0, "stability": -10},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Ahorraste dinero, hasta que un día te olvidaste prenderlos antes de una junta.",
+                "reaction": "Ahorraste algo, hasta que un martes te olvidaste prenderlas antes de la junta.",
                 "awsServices": ["Amazon EC2", "AWS Lambda"],
                 "awsLesson": (
-                    "Apagar servidores ahorra costos, pero depender de pasos manuales genera olvidos. "
-                    "Automatizar horarios o usar serverless es mucho más confiable."
+                    "Apagar instancias Amazon EC2 ahorra costos, pero hacerlo a mano depende de la memoria. "
+                    "Migrar a AWS Lambda o automatizar horarios evita olvidos y caídas."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Dejarlos encendidos todo el mes por si algún directivo entra a las tres de la mañana",
+                "label": "Mantener las instancias Amazon EC2 prendidas 24/7 por si algún directivo entra en la madrugada",
                 "quality": "risky",
                 "effects": {"budget": -25, "security": 0, "stability": 5},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Nadie entró de madrugada, pero el presupuesto mensual quedó gravemente golpeado.",
-                "awsServices": ["AWS Lambda", "Cost Explorer"],
+                "reaction": "Nadie entró a las 3 AM, pero el presupuesto mensual recibió un golpe fuerte.",
+                "awsServices": ["Amazon EC2", "AWS Cost Explorer"],
                 "awsLesson": (
                     "El cómputo ocioso es uno de los mayores desperdicios en la nube. "
-                    "Revisa Cost Explorer y paga solo por el uso real."
+                    "Usa AWS Cost Explorer para detectar recursos infrautilizados y elegir el modelo adecuado."
                 ),
             },
         ],
@@ -331,52 +442,58 @@ SCENARIOS = [
     {
         "id": "fin-03",
         "pillar": "finops",
-        "title": "Modelo de IA gigante para clasificar mensajes cortos",
+        "title": "Modelo gigante en Amazon Bedrock para clasificar comentarios cortos",
         "category": "COSTO DE IA",
         "node": "ai_security",
         "sender": "MATEO · PRODUCTO",
         "prompt": (
-            "\"Pusimos el modelo de IA más caro y grande del catálogo solo para etiquetar si "
-            "un comentario es positivo o negativo, sin límite de respuesta. El saldo cae en picada.\""
+            "\"Conectamos el modelo de frontera más caro en Amazon Bedrock solo para etiquetar "
+            "si un comentario es positivo o negativo, y sin tope de maxTokens. El consumo de "
+            "créditos se disparó en una tarde.\""
+        ),
+        "hint": (
+            "En Amazon Bedrock cambiar de modelo es solo cambiar un nombre en el código... "
+            "para tareas simples conviene el modelo más pequeño con límite de salida, eso creo yo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Cambiar a un modelo ligero y fijar un tope estricto de tokens de salida",
+                "label": "Cambiar el modelId a Amazon Nova Lite en Bedrock y fijar un tope de maxTokens",
                 "quality": "best",
                 "effects": {"budget": 15, "security": 0, "stability": 10},
                 "outcomeStatus": "CONTENIDO",
                 "reaction": "Las respuestas salieron tres veces más rápido y costaron una fracción mínima.",
                 "awsServices": ["Amazon Bedrock", "Amazon Nova Lite"],
                 "awsLesson": (
-                    "Empieza siempre por el modelo más pequeño que cumpla la calidad buscada "
-                    "y define maxTokens en cada invocación con la Converse API."
+                    "Amazon Bedrock cobra por tokens de entrada y salida (siendo la salida más cara). "
+                    "Usar modelos ligeros como Amazon Nova Lite con la Converse API y definir maxTokens "
+                    "mantiene calidad alta gastando centavos."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Mantener el modelo gigante pero pedirle en el prompt que responda breve",
+                "label": "Conservar el modelo más caro en Amazon Bedrock pero pedirle en el prompt que responda breve",
                 "quality": "tradeoff",
                 "effects": {"budget": -15, "security": 0, "stability": 0},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Escribió menos texto, pero cada llamada siguió costando cincuenta veces más.",
+                "reaction": "Escribió menos palabras, pero cada llamada siguió costando decenas de veces más.",
                 "awsServices": ["Amazon Bedrock"],
                 "awsLesson": (
-                    "Un prompt corto ayuda, pero elegir un modelo de frontera para tareas simples "
-                    "sigue multiplicando innecesariamente el costo por millón de tokens."
+                    "Acortar el prompt ayuda, pero un modelo de frontera tiene un precio por millón de tokens "
+                    "mucho más alto. Comienza siempre con el modelo más pequeño que resuelva la tarea."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Quitar la función de clasificación sin avisar a los clientes",
+                "label": "Desconectar Amazon Bedrock sin avisar al equipo y dejar sin etiquetas el panel de clientes",
                 "quality": "risky",
                 "effects": {"budget": 10, "security": 0, "stability": -25},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Frenaste el gasto, pero el panel de clientes empezó a fallar por campos vacíos.",
+                "reaction": "Frenaste el consumo, pero la pantalla de clientes empezó a mostrar errores.",
                 "awsServices": ["Amazon Bedrock", "Amazon Nova Lite"],
                 "awsLesson": (
-                    "No hace falta eliminar IA para ahorrar: cambiar el modelId en Bedrock "
-                    "permite reducir costos drásticamente sin reescribir tu aplicación."
+                    "No hace falta quitar la IA para controlar costos: con la Converse API de Amazon Bedrock "
+                    "cambias de modelo modificando únicamente el parámetro modelId."
                 ),
             },
         ],
@@ -384,52 +501,58 @@ SCENARIOS = [
     {
         "id": "fin-04",
         "pillar": "finops",
-        "title": "Mil llamadas repetidas de IA sobre la misma imagen",
+        "title": "Llamadas repetidas a Amazon Bedrock en cada recarga de portada",
         "category": "OPTIMIZACIÓN",
         "node": "data",
         "sender": "ALERTA · BILLING",
         "prompt": (
-            "\"Cada vez que un usuario recarga la portada, la aplicación vuelve a enviar las "
-            "mismas diez fotos de productos a analizar con IA desde cero.\""
+            "\"Hoy notamos que cada vez que un usuario recarga la portada de la tienda, "
+            "nuestro backend vuelve a enviar las mismas diez fotos de productos a Amazon Bedrock "
+            "para generar su descripción desde cero.\""
+        ),
+        "hint": (
+            "Si las fotos no cambian, volver a pagar por analizarlas cada vez que alguien presiona F5 "
+            "suena fatal... guardar el resultado en DynamoDB ahorraría un montón, creo yo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Guardar cada resultado en caché dentro de la base de datos y reutilizarlo",
+                "label": "Guardar cada descripción generada en caché dentro de Amazon DynamoDB y reutilizarla en futuras visitas",
                 "quality": "best",
                 "effects": {"budget": 15, "security": 0, "stability": 10},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "La segunda carga costó cero dólares y la portada abrió al instante.",
+                "reaction": "A partir de la segunda carga el costo de IA bajó a cero y la portada voló.",
                 "awsServices": ["Amazon DynamoDB", "Amazon Bedrock"],
                 "awsLesson": (
-                    "La llamada más barata a un modelo de IA es la que no repites. "
-                    "Cachear respuestas por hash en DynamoDB ahorra dinero y latencia."
+                    "La llamada más económica a Amazon Bedrock es la que no repites. "
+                    "Almacenar las respuestas en Amazon DynamoDB por clave o hash elimina cobros duplicados "
+                    "y reduce la latencia a milisegundos."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Bajar la resolución de las fotos pero seguir llamando a la IA en cada recarga",
+                "label": "Comprimir las fotos antes de enviarlas pero seguir llamando a Amazon Bedrock en cada visita",
                 "quality": "tradeoff",
                 "effects": {"budget": -10, "security": 0, "stability": 0},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Cada llamada pesó menos, pero sigues pagando por calcular lo mismo mil veces.",
+                "reaction": "Cada envío pesó un poco menos, pero sigues pagando mil veces por el mismo texto.",
                 "awsServices": ["Amazon Bedrock", "Amazon DynamoDB"],
                 "awsLesson": (
-                    "Reducir entrada ayuda en la primera llamada, pero sin persistencia de resultados "
-                    "el gasto crece de forma lineal con cada visita."
+                    "Optimizar el tamaño de entrada ayuda en la primera llamada, pero sin caché en "
+                    "Amazon DynamoDB el costo escala innecesariamente con cada recarga de página."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Bloquear el botón de recargar página y limitar visitas por minuto",
+                "label": "Limitar cuántas veces por minuto puede recargar la tienda cada visitante para ahorrar saldo",
                 "quality": "risky",
                 "effects": {"budget": 0, "security": 0, "stability": -25},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Los usuarios pensaron que el sitio estaba roto y cerraron la pestaña.",
+                "reaction": "Los compradores pensaron que la página estaba caída y abandonaron el carrito.",
                 "awsServices": ["Amazon DynamoDB", "Amazon CloudFront"],
                 "awsLesson": (
-                    "La solución correcta ante tráfico repetitivo es almacenar en caché los resultados, "
-                    "no degradar la experiencia de navegación."
+                    "Ante tráfico repetitivo, la solución correcta es implementar caché en Amazon DynamoDB "
+                    "o Amazon CloudFront, nunca restringir la navegación legítima."
                 ),
             },
         ],
@@ -438,52 +561,57 @@ SCENARIOS = [
     {
         "id": "cmp-01",
         "pillar": "compute",
-        "title": "Pico viral multiplica las visitas x100 en 5 minutos",
+        "title": "Pico viral multiplica visitas x100 sobre un solo servidor EC2",
         "category": "PICO DE TRÁFICO",
         "node": "compute",
         "sender": "SOFÍA · CEO",
         "prompt": (
-            "\"Un video nuestro se hizo viral y el tráfico se multiplicó x100 en cinco minutos. "
-            "Nuestro servidor único está echando humo y los usuarios no pueden entrar.\""
+            "\"Un video de nuestra app se hizo viral hace cinco minutos y pasamos de 100 a 10,000 "
+            "visitas simultáneas. Nuestra única instancia Amazon EC2 está al 100% de CPU y nadie puede entrar.\""
+        ),
+        "hint": (
+            "Los picos virales suben en segundos y bajan al día siguiente... creo que algo sin servidor "
+            "que escale solo y entregue los estáticos en caché nos salvaría sin pagar máquinas vacías."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Activar escalado automático con funciones sin servidor y entrega en caché global",
+                "label": "Usar AWS Lambda (escala sola por evento) y servir la web mediante Amazon CloudFront",
                 "quality": "best",
                 "effects": {"budget": -5, "security": 5, "stability": 15},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "La app aguantó el golpe viral y sumaste miles de registros sin caerte.",
-                "awsServices": ["AWS Lambda", "Amazon CloudFront", "API Gateway"],
+                "reaction": "La app absorbió el tráfico viral sin caerse y sumaste miles de usuarios nuevos.",
+                "awsServices": ["AWS Lambda", "Amazon CloudFront", "Amazon API Gateway"],
                 "awsLesson": (
-                    "Combinar AWS Lambda con CloudFront absorbe picos repentinos de demanda "
-                    "sin pagar servidores vacíos cuando baja el tráfico."
+                    "AWS Lambda escala automáticamente ante picos súbitos y cobra solo por ejecución, "
+                    "mientras Amazon CloudFront absorbe el tráfico estático en el borde "
+                    "sin saturar tu backend."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Alquilar cuatro servidores gigantes fijos las 24 horas para soportar cualquier pico",
+                "label": "Alquilar cuatro instancias grandes de Amazon EC2 encendidas 24/7 para soportar cualquier pico",
                 "quality": "tradeoff",
                 "effects": {"budget": -25, "security": 0, "stability": 10},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "El sitio volvió a responder, pero tu caja mensual sufrió un recorte fuerte.",
+                "reaction": "Rescataste la página, pero dejaste un gasto fijo muy pesado para el resto del mes.",
                 "awsServices": ["Amazon EC2", "AWS Lambda"],
                 "awsLesson": (
-                    "Sobreprovisionar máquinas fijas resuelve un pico pero dispara costos fijos. "
-                    "Prefiere arquitecturas elásticas que crecen y se encogen solas."
+                    "Comprar servidores fijos pensando en el pico máximo genera capacidad ociosa "
+                    "cuando baja la demanda. Prefiere cómputo elástico o serverless como AWS Lambda."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Reiniciar el servidor actual y publicar un aviso pidiendo volver mañana",
+                "label": "Reiniciar la instancia Amazon EC2 y pedir volver mañana",
                 "quality": "risky",
                 "effects": {"budget": 0, "security": 0, "stability": -30},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Perdiste la mayor oportunidad viral del año mientras la web mostraba error 503.",
+                "reaction": "Perdiste la mayor ola de clientes del año mientras la web daba error 503.",
                 "awsServices": ["AWS Lambda", "Amazon CloudFront"],
                 "awsLesson": (
-                    "Reiniciar un servidor saturado no aumenta capacidad. "
-                    "Desacoplar estáticos en CDN y escalar cómputo evita perder picos de negocio."
+                    "Reiniciar un servidor saturado no resuelve la falta de capacidad. "
+                    "Desacoplar archivos estáticos en Amazon CloudFront y escalar con AWS Lambda evita caídas."
                 ),
             },
         ],
@@ -491,52 +619,58 @@ SCENARIOS = [
     {
         "id": "cmp-02",
         "pillar": "compute",
-        "title": "Carga lenta para usuarios en Latinoamérica",
+        "title": "Carga lenta en Latinoamérica desde nuestro origen en us-east-2",
         "category": "LATENCIA WEB",
         "node": "web",
         "sender": "VALERIA · SOPORTE",
         "prompt": (
-            "\"La web tarda ocho segundos en cargar imágenes desde México, Colombia y Chile "
-            "porque todos los archivos viajan cada vez desde un solo origen lejano.\""
+            "\"Usuarios de México, Perú, Colombia y Chile reportan que las imágenes y pantallas "
+            "tardan ocho segundos en abrir porque cada archivo viaja directo desde nuestro bucket "
+            "de Amazon S3 en Ohio (us-east-2).\""
+        ),
+        "hint": (
+            "Recuerda que AWS tiene puntos de presencia cerca de los usuarios para entregar archivos "
+            "rápido sin tener que duplicar toda la base de datos en varios países... eso creo yo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Distribuir los archivos estáticos a través de una red CDN con puntos cercanos",
+                "label": "Activar Amazon CloudFront (CDN global) frente al bucket privado de Amazon S3",
                 "quality": "best",
                 "effects": {"budget": -5, "security": 10, "stability": 15},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "El tiempo de carga bajó a menos de un segundo y sumaste HTTPS automático.",
+                "reaction": "La web bajó a menos de un segundo de carga y quedó protegida con HTTPS.",
                 "awsServices": ["Amazon CloudFront", "Amazon S3"],
                 "awsLesson": (
-                    "CloudFront acerca tu contenido estático a los usuarios mediante ubicaciones "
-                    "Edge en todo el mundo, reduciendo latencia y protegiendo tu bucket S3."
+                    "Amazon CloudFront guarda copias temporales en más de 750 ubicaciones Edge "
+                    "cercanas a tus usuarios en Latinoamérica, reduciendo drásticamente la latencia "
+                    "y manteniendo privado tu bucket de Amazon S3."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Duplicar todos los servidores y bases de datos en cinco países distintos",
+                "label": "Clonar servidores, APIs y bases de datos completos en cinco regiones distintas de AWS",
                 "quality": "tradeoff",
                 "effects": {"budget": -25, "security": -5, "stability": 10},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Cargó más rápido, pero ahora mantienes cinco copias caras y desincronizadas.",
+                "reaction": "Mejoró la velocidad, pero ahora mantienes cinco copias caras y complejas.",
                 "awsServices": ["Amazon CloudFront"],
                 "awsLesson": (
-                    "Antes de replicar toda tu infraestructura en varias regiones, "
-                    "una CDN resuelve la latencia de contenido estático por una fracción del costo."
+                    "Replicar toda la arquitectura en múltiples regiones multiplica costos y complejidad. "
+                    "Para contenido web y estáticos, Amazon CloudFront resuelve el problema al instante."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Quitar todas las imágenes de la aplicación para que pese menos",
+                "label": "Quitar las imágenes del frontend en S3 para que pese menos",
                 "quality": "risky",
                 "effects": {"budget": 0, "security": 0, "stability": -20},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "La página abrió rápido, pero parecía un documento vacío y bajaron las ventas.",
+                "reaction": "Abrió rápido, pero la tienda quedó vacía y cayeron las conversiones.",
                 "awsServices": ["Amazon CloudFront", "Amazon S3"],
                 "awsLesson": (
-                    "Optimizar entrega con CDN y compresión mantiene la experiencia visual "
-                    "sin sacrificar velocidad."
+                    "Optimizar la red de entrega con Amazon CloudFront mejora el rendimiento "
+                    "sin sacrificar la calidad visual del producto."
                 ),
             },
         ],
@@ -544,52 +678,58 @@ SCENARIOS = [
     {
         "id": "cmp-03",
         "pillar": "compute",
-        "title": "Falla eléctrica en un centro de datos",
+        "title": "Falla en una Zona de Disponibilidad (AZ) de la región",
         "category": "ALTA DISPONIBILIDAD",
         "node": "web",
         "sender": "ALERTA · MONITOREO",
         "prompt": (
-            "\"Reportan una falla en una zona de disponibilidad de la región. "
-            "Varias apps vecinas se cayeron y el CEO pregunta si aguantamos el golpe.\""
+            "\"Reportan una falla eléctrica en una Zona de Disponibilidad de la región. "
+            "Varias startups con un solo servidor cayeron, y Sofía pregunta si nuestra app "
+            "aguanta operativa.\""
+        ),
+        "hint": (
+            "Recuerda que una región de AWS tiene varias Zonas de Disponibilidad aisladas... "
+            "los servicios administrados como Lambda y DynamoDB ya se reparten en varias, creo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Usar servicios administrados distribuidos automáticamente en múltiples zonas",
+                "label": "Desplegar sobre servicios administrados Multi-AZ como AWS Lambda, Amazon DynamoDB y Amazon S3",
                 "quality": "best",
                 "effects": {"budget": -5, "security": 5, "stability": 15},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Tu app ni parpadeó mientras la competencia buscaba explicaciones.",
+                "reaction": "Tu aplicación ni parpadeó mientras la competencia daba disculpas en redes.",
                 "awsServices": ["Zonas de Disponibilidad", "Amazon DynamoDB", "AWS Lambda"],
                 "awsLesson": (
-                    "Las regiones de AWS agrupan varias Zonas de Disponibilidad aisladas. "
-                    "Servicios como DynamoDB, S3 y Lambda operan en múltiples zonas por defecto."
+                    "Cada región de AWS agrupa varias Zonas de Disponibilidad con energía y red independientes. "
+                    "Servicios administrados como AWS Lambda, Amazon DynamoDB y Amazon S3 replican "
+                    "en múltiples zonas de forma nativa."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Confiar en un respaldo manual que guardaste en tu laptop la semana pasada",
+                "label": "Restaurar todo a mano desde un respaldo local guardado en tu laptop la semana pasada",
                 "quality": "risky",
                 "effects": {"budget": -10, "security": -10, "stability": -30},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Tardaste horas en restaurar datos viejos y se perdieron pedidos del día.",
+                "reaction": "Tardaste horas en restaurar datos desactualizados y se perdieron ventas del día.",
                 "awsServices": ["Zonas de Disponibilidad", "Amazon S3"],
                 "awsLesson": (
-                    "La alta disponibilidad se diseña en la arquitectura, no con copias locales. "
-                    "Desplegar en al menos dos zonas protege contra fallas de un centro de datos."
+                    "La alta disponibilidad se diseña en la nube desde el inicio, no con copias locales. "
+                    "Distribuir cargas en al menos dos Zonas de Disponibilidad evita caídas por fallas físicas."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Avisar por redes sociales que el servicio volverá cuando regrese la luz",
+                "label": "Publicar un aviso en redes indicando que la app volverá cuando reparen ese centro de datos",
                 "quality": "tradeoff",
                 "effects": {"budget": 0, "security": 0, "stability": -15},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Al menos fuiste transparente, pero los usuarios migraron a otra opción.",
+                "reaction": "Agradecieron la honestidad, pero muchos clientes aprovecharon para probar otra app.",
                 "awsServices": ["Zonas de Disponibilidad"],
                 "awsLesson": (
-                    "Aislar fallas mediante redundancia Multi-AZ permite mantener continuidad "
-                    "operativa ante incidentes físicos."
+                    "Comunicar incidentes es importante, pero apoyarte en redundancia Multi-AZ "
+                    "en AWS te permite seguir operando incluso ante fallas de infraestructura."
                 ),
             },
         ],
@@ -597,52 +737,57 @@ SCENARIOS = [
     {
         "id": "cmp-04",
         "pillar": "compute",
-        "title": "Cambios manuales en consola sin rastro ni historial",
+        "title": "Cambios manuales en la consola AWS sin historial ni control",
         "category": "DESPLIEGUE",
         "node": "compute",
         "sender": "MATEO · PRODUCTO",
         "prompt": (
-            "\"Alguien cambió una ruta directo haciendo clics en la consola a medianoche. "
-            "Ahora falla el cobro y nadie recuerda exactamente qué configuración se tocó.\""
+            "\"Anoche alguien editó rutas de API Gateway y permisos de Lambda haciendo clics "
+            "a mano en la consola de AWS. Ahora fallan los pedidos y nadie sabe qué se modificó.\""
+        ),
+        "hint": (
+            "Recuerda lo de la clase de infraestructura como código: si todo vive en un stack de CDK, "
+            "puedes ver el diff antes de aplicar cambios... espero no estar confundiendo comandos."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Definir la infraestructura como código y revisar diferencias antes de desplegar",
+                "label": "Gestionar todo el stack con AWS CDK, revisar cada cambio con cdk diff y auditar en CloudTrail",
                 "quality": "best",
                 "effects": {"budget": 0, "security": 10, "stability": 15},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Restauraste el estado exacto en minutos y cada cambio futuro quedó versionado.",
-                "awsServices": ["AWS CDK", "CloudTrail"],
+                "reaction": "Recuperaste la configuración exacta y cada cambio futuro quedó auditado en Git.",
+                "awsServices": ["AWS CDK", "AWS CloudTrail"],
                 "awsLesson": (
-                    "Con AWS CDK toda tu infraestructura vive en Git. "
-                    "Revisar cdk diff antes de desplegar evita cambios sorpresa y facilita revertir."
+                    "Con AWS CDK toda tu infraestructura (Lambda, DynamoDB, API Gateway, IAM) se "
+                    "define como código reproducible. Ejecutar cdk diff antes de desplegar evita "
+                    "sorpresas, y AWS CloudTrail registra quién modificó cada recurso."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Crear un documento compartido donde cada persona anote los clics que hace",
+                "label": "Crear una hoja compartida para que el equipo anote a mano cada clic hecho en la consola AWS",
                 "quality": "tradeoff",
                 "effects": {"budget": 0, "security": 0, "stability": -10},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Funcionó dos días hasta que en la siguiente urgencia nadie actualizó la lista.",
-                "awsServices": ["AWS CDK", "CloudFormation"],
+                "reaction": "En la siguiente urgencia nadie anotó nada y volvieron los cambios misteriosos.",
+                "awsServices": ["AWS CDK", "AWS CloudFormation"],
                 "awsLesson": (
-                    "La documentación manual se desactualiza rápido. "
-                    "La infraestructura como código garantiza entornos reproducibles y auditables."
+                    "Los registros manuales se desactualizan ante la primera emergencia. "
+                    "La infraestructura como código con AWS CDK y CloudFormation mantiene el estado real bajo control."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Probar tocar opciones en la consola hasta que vuelva a funcionar",
+                "label": "Tocar rutas en la consola AWS al tanteo hasta que responda",
                 "quality": "risky",
                 "effects": {"budget": -10, "security": -15, "stability": -25},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Arreglaste el cobro, pero sin querer dejaste abierto un permiso crítico.",
-                "awsServices": ["AWS CDK", "CloudTrail"],
+                "reaction": "Arreglaste una ruta, pero sin querer abriste un permiso sensible en producción.",
+                "awsServices": ["AWS CDK", "AWS CloudTrail"],
                 "awsLesson": (
-                    "Hacer pruebas a ciegas en producción introduce fallas ocultas. "
-                    "Audita cambios con CloudTrail y automatiza despliegues con IaC."
+                    "Hacer ajustes a ciegas en producción introduce errores ocultos. "
+                    "Usa AWS CloudTrail para rastrear el cambio original y AWS CDK para desplegar de forma segura."
                 ),
             },
         ],
@@ -651,52 +796,58 @@ SCENARIOS = [
     {
         "id": "dat-01",
         "pillar": "data_ai",
-        "title": "Miles de fotos pesadas dentro de la base de datos",
+        "title": "Fotos pesadas guardadas dentro de Amazon DynamoDB",
         "category": "ARQUITECTURA DATOS",
         "node": "data",
         "sender": "ALERTA · BASE DE DATOS",
         "prompt": (
-            "\"La tabla principal de usuarios ya pesa decenas de gigabytes y va lentísima "
-            "porque están guardando las fotos completas en texto codificado dentro de cada fila.\""
+            "\"La tabla de perfiles en Amazon DynamoDB empezó a rechazar registros y se volvió "
+            "cara porque el equipo está guardando las fotos de usuario completas en base64 dentro "
+            "de cada ítem.\""
+        ),
+        "hint": (
+            "Creo que DynamoDB tiene un límite pequeño por registro y está hecho para datos ligeros... "
+            "las fotos pesadas deberían vivir en otro servicio de objetos, o eso creo yo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Mover las imágenes a almacenamiento de objetos y guardar solo su ruta en la tabla",
+                "label": "Mover las imágenes a Amazon S3 y dejar solo la ruta en Amazon DynamoDB",
                 "quality": "best",
                 "effects": {"budget": 10, "security": 5, "stability": 15},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Las consultas volvieron a responder en milisegundos y bajó el costo de espacio.",
+                "reaction": "DynamoDB volvió a responder en milisegundos y bajaste el costo de almacenamiento.",
                 "awsServices": ["Amazon S3", "Amazon DynamoDB"],
                 "awsLesson": (
-                    "Cada servicio cumple un propósito: usa S3 para archivos binarios grandes "
-                    "y DynamoDB para metadatos ligeros y búsquedas veloces."
+                    "Amazon DynamoDB tiene un límite de 400 KB por ítem y está diseñado para consultas "
+                    "rápidas de metadatos. Guarda archivos binarios grandes en Amazon S3 y referencia "
+                    "únicamente su ruta en la tabla."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Pagar más capacidad de lectura y escritura en la base de datos sin mover las fotos",
+                "label": "Pagar más capacidad en Amazon DynamoDB y partir cada fotografía en varios ítems seguidos",
                 "quality": "tradeoff",
                 "effects": {"budget": -25, "security": 0, "stability": 5},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Respiraste un par de días, pero almacenar imágenes así sale carísimo.",
+                "reaction": "Evitaste el error hoy, pero guardar imágenes así sale carísimo y complica el código.",
                 "awsServices": ["Amazon DynamoDB", "Amazon S3"],
                 "awsLesson": (
-                    "Escalar capacidad no corrige un mal diseño de datos. "
-                    "Separar objetos pesados en S3 reduce costos y evita límites por registro."
+                    "Escalar capacidad no corrige usar el servicio equivocado. "
+                    "Combinar Amazon S3 para archivos con Amazon DynamoDB para metadatos es el patrón estándar."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Borrar automáticamente las fotos antiguas cada veinticuatro horas",
+                "label": "Programar un borrado diario de todas las fotos de perfil para mantener liviana la tabla",
                 "quality": "risky",
                 "effects": {"budget": 5, "security": 0, "stability": -25},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Los usuarios perdieron sus perfiles y soporte se llenó de reclamos.",
+                "reaction": "Los usuarios amanecieron sin foto de perfil y llovieron quejas en soporte.",
                 "awsServices": ["Amazon S3"],
                 "awsLesson": (
-                    "El almacenamiento de objetos en S3 es económico y duradero; "
-                    "no hace falta sacrificar datos útiles de los usuarios."
+                    "Amazon S3 ofrece almacenamiento duradero y económico por gigabyte; "
+                    "no necesitas borrar datos útiles de tus usuarios."
                 ),
             },
         ],
@@ -704,52 +855,57 @@ SCENARIOS = [
     {
         "id": "dat-02",
         "pillar": "data_ai",
-        "title": "Clasificar y describir fotos de productos en un día",
+        "title": "Etiquetar y describir fotos de productos antes de mañana",
         "category": "IA MULTIMODAL",
         "node": "ai_security",
         "sender": "SOFÍA · CEO",
         "prompt": (
-            "\"Necesitamos que la app detecte qué objetos hay en las fotos que suben los "
-            "vendedores y redacte una descripción clara en español antes del lanzamiento mañana.\""
+            "\"Para el lanzamiento de mañana necesitamos que la app detecte qué objetos aparecen "
+            "en las fotos que suben los vendedores y redacte una descripción clara en español.\""
+        ),
+        "hint": (
+            "Recuerda la práctica de fotos con IA en AWS: un servicio detecta etiquetas confiables "
+            "y otro redacta la descripción... entrenar modelos desde cero tomaría semanas, creo."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Combinar detección visual administrada con un modelo generativo ligero por API",
+                "label": "Combinar Amazon Rekognition (etiquetas) y Amazon Bedrock Nova Lite (texto) por API",
                 "quality": "best",
                 "effects": {"budget": -5, "security": 5, "stability": 15},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Lanzaste a tiempo con descripciones precisas basadas en etiquetas verificables.",
-                "awsServices": ["Amazon Rekognition", "Amazon Bedrock"],
+                "reaction": "Saliste a tiempo con descripciones claras respaldadas por etiquetas reales.",
+                "awsServices": ["Amazon Rekognition", "Amazon Bedrock", "Amazon Nova Lite"],
                 "awsLesson": (
-                    "Rekognition aporta etiquetas estructuradas con nivel de confianza y Bedrock "
-                    "redacta descripciones naturales con menos invención y bajo costo."
+                    "Amazon Rekognition extrae etiquetas verificables con porcentaje de confianza, "
+                    "y pasarlas como contexto a Amazon Bedrock (Nova Lite) genera descripciones "
+                    "naturales con menos invención y costo muy bajo."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Entrenar una red neuronal propia desde cero comprando máquinas con GPU",
+                "label": "Alquilar instancias con GPU en AWS para entrenar una red neuronal propia desde cero esta noche",
                 "quality": "risky",
                 "effects": {"budget": -35, "security": 0, "stability": -15},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Se acabó el presupuesto en GPU y ni siquiera terminaste de limpiar los datos.",
+                "reaction": "Quemaste gran parte del presupuesto en GPU y no llegaste al lanzamiento.",
                 "awsServices": ["Amazon Bedrock", "Amazon Rekognition"],
                 "awsLesson": (
-                    "Antes de entrenar modelos propios costosos, evalúa servicios administrados "
-                    "que resuelven visión y generación de texto mediante una sola API."
+                    "Antes de entrenar modelos propios costosos, aprovecha servicios administrados "
+                    "de AWS como Amazon Rekognition y Amazon Bedrock listos para invocar por API."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Dejar un campo obligatorio para que cada vendedor escriba diez etiquetas a mano",
+                "label": "Pedir a cada vendedor escribir diez etiquetas a mano",
                 "quality": "tradeoff",
                 "effects": {"budget": 5, "security": 0, "stability": -10},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "No gastaste nada, pero la mitad de vendedores abandonó la publicación.",
+                "reaction": "No gastaste saldo, pero la mitad de vendedores abandonó la publicación.",
                 "awsServices": ["Amazon Bedrock"],
                 "awsLesson": (
-                    "Integrar IA ligera donde reduce fricción mejora la experiencia "
-                    "con costos de apenas centavos por cientos de solicitudes."
+                    "Usar IA administrada donde reduce fricción mejora la experiencia del usuario "
+                    "con costos de apenas centavos por decenas de imágenes."
                 ),
             },
         ],
@@ -757,52 +913,58 @@ SCENARIOS = [
     {
         "id": "dat-03",
         "pillar": "data_ai",
-        "title": "API de lectura con permiso para borrar la base de datos",
+        "title": "Lambda de lectura con permiso comodín para borrar DynamoDB",
         "category": "POLÍTICA IAM",
         "node": "data",
         "sender": "ALERTA · AUDITORÍA",
         "prompt": (
-            "\"La función que solo muestra el ranking público tiene asignado un permiso comodín "
-            "que le permite modificar o eliminar cualquier tabla de la cuenta.\""
+            "\"Al revisar nuestro stack descubrimos que la función AWS Lambda que solo consulta "
+            "el ranking público tiene una política IAM con dynamodb:* sobre *, capaz de borrar "
+            "cualquier tabla de la cuenta.\""
+        ),
+        "hint": (
+            "Recuerda que los asteriscos en IAM son peligrosos... si esa Lambda solo lee el ranking, "
+            "debería tener permiso únicamente de lectura en esa tabla específica, ¿verdad?"
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Restringir el rol de la función únicamente a consultas de lectura en esa tabla",
+                "label": "Restringir el rol de AWS IAM únicamente a lectura (grantReadData) sobre la tabla del ranking público",
                 "quality": "best",
                 "effects": {"budget": 0, "security": 15, "stability": 5},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "El ranking siguió rápido y el radio de impacto ante cualquier fallo quedó sellado.",
-                "awsServices": ["AWS IAM", "Amazon DynamoDB"],
+                "reaction": "El ranking siguió rápido y eliminaste el riesgo de borrados accidentales.",
+                "awsServices": ["AWS IAM", "Amazon DynamoDB", "AWS CDK"],
                 "awsLesson": (
-                    "Evita Action: '*' y Resource: '*'. Con CDK, métodos como grantReadData "
-                    "generan automáticamente políticas mínimas sobre una tabla específica."
+                    "Evita comodines como Action: '*' o Resource: '*'. En AWS CDK, usar métodos "
+                    "como grantReadData crea automáticamente políticas de mínimo privilegio "
+                    "restringidas al ARN exacto de la tabla."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Dejarlo así porque el código de esa función todavía no llama a ningún borrado",
+                "label": "Mantener la política actual sin cambios porque el código Python de la Lambda hoy no borra nada",
                 "quality": "risky",
                 "effects": {"budget": -10, "security": -25, "stability": -10},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "Un error en una dependencia permitió sobrescribir registros críticos de la tabla.",
+                "reaction": "Un fallo en una actualización terminó sobrescribiendo datos críticos de otra tabla.",
                 "awsServices": ["AWS IAM", "AWS Lambda"],
                 "awsLesson": (
-                    "Nunca confíes la seguridad solo a la buena intención del código actual. "
-                    "El permiso IAM es tu barrera real de defensa en profundidad."
+                    "Nunca confíes la seguridad solo a lo que hace el código hoy. "
+                    "La política de AWS IAM es el límite real que impide daños ante bugs o intrusiones."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Cambiar el nombre de la tabla para esconderla sin ajustar los permisos",
+                "label": "Cambiar el nombre de las tablas en Amazon DynamoDB para ocultarlas sin tocar los permisos IAM",
                 "quality": "tradeoff",
                 "effects": {"budget": 0, "security": -10, "stability": -10},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Rompiste temporalmente las consultas y el comodín siguió dando acceso total.",
-                "awsServices": ["AWS IAM"],
+                "reaction": "Rompiste consultas por unos minutos y el comodín '*' siguió dando acceso a todo.",
+                "awsServices": ["AWS IAM", "Amazon DynamoDB"],
                 "awsLesson": (
-                    "Un permiso con comodín cubre cualquier recurso nuevo. "
-                    "La única corrección válida es acotar acciones y ARNs exactos."
+                    "Un permiso con Resource: '*' abarca también cualquier tabla nueva. "
+                    "La única corrección real es restringir acciones y recursos exactos en AWS IAM."
                 ),
             },
         ],
@@ -810,52 +972,58 @@ SCENARIOS = [
     {
         "id": "dat-04",
         "pillar": "data_ai",
-        "title": "Agente de IA propone limpiar producción sin revisión",
+        "title": "Agente de IA conectado con MCP propone limpiar recursos sin revisión",
         "category": "AGENTES IA",
         "node": "ai_security",
         "sender": "DIEGO · BECARIO",
         "prompt": (
-            "\"Conecté un agente de IA a nuestra cuenta con mis permisos y me ofrece ejecutar "
-            "automáticamente una limpieza de buckets y tablas viejas para ahorrar espacio.\""
+            "\"Conecté mi agente de código a la cuenta usando el Agent Toolkit for AWS con "
+            "mis permisos y me ofrece ejecutar ya mismo una limpieza automática de buckets S3 "
+            "y tablas DynamoDB que parecen viejas.\""
+        ),
+        "hint": (
+            "Recuerda la regla de oro con agentes de IA en AWS: tus permisos son sus permisos... "
+            "yo pediría ver el plan primero y bloquearía borrados automáticos, al menos eso anoté."
         ),
         "options": [
             {
                 "id": "opt_1",
-                "label": "Exigir primero el plan, negar borrados al agente y aprobar cada cambio tras revisar",
+                "label": "Exigir el plan primero, negar borrados en IAM al MCP y aprobar tras revisar",
                 "quality": "best",
                 "effects": {"budget": 5, "security": 15, "stability": 10},
                 "outcomeStatus": "CONTENIDO",
-                "reaction": "Detectaste que iba a borrar el bucket activo y solo limpiaste recursos huérfanos.",
-                "awsServices": ["Agent Toolkit for AWS", "AWS IAM", "CloudTrail"],
+                "reaction": "A tiempo viste que iba a borrar el bucket de producción y solo limpiaste restos de prueba.",
+                "awsServices": ["Agent Toolkit for AWS", "AWS IAM", "AWS CloudTrail"],
                 "awsLesson": (
-                    "Tus permisos son los permisos del agente. Aplica guardarraíles IAM contra "
-                    "borrados destructivos, revisa siempre el plan y audita en CloudTrail."
+                    "Un agente conectado al AWS MCP Server actúa con tu misma identidad. "
+                    "Usa condiciones IAM como aws:ViaAWSMCPService para negar borrados, "
+                    "revisa siempre el plan (cdk diff) y audita cada acción en AWS CloudTrail."
                 ),
             },
             {
                 "id": "opt_2",
-                "label": "Dejar que ejecute la limpieza automática porque los agentes suelen acertar",
+                "label": "Autorizar que el agente ejecute la limpieza completa de inmediato para ahorrar tiempo hoy",
                 "quality": "risky",
                 "effects": {"budget": -15, "security": -25, "stability": -30},
                 "outcomeStatus": "IMPACTO CRÍTICO",
-                "reaction": "El agente ejecutó rápido, incluido el borrado del almacenamiento de producción.",
-                "awsServices": ["AWS IAM", "CloudTrail"],
+                "reaction": "El agente ejecutó a toda velocidad, incluido el borrado del almacenamiento activo.",
+                "awsServices": ["AWS IAM", "AWS CloudTrail"],
                 "awsLesson": (
-                    "En el modelo de responsabilidad compartida, tú respondes por todo lo que "
-                    "ejecute tu agente. La revisión humana antes de desplegar no se delega."
+                    "Bajo el modelo de responsabilidad compartida, tú respondes por todo lo que haga "
+                    "tu agente en tus proyectos AWS. El paso de revisión humana nunca se delega."
                 ),
             },
             {
                 "id": "opt_3",
-                "label": "Prohibir para siempre el uso de agentes y automatización en el equipo",
+                "label": "Desinstalar el Agent Toolkit y prohibir el uso de cualquier agente de IA en toda la startup",
                 "quality": "tradeoff",
                 "effects": {"budget": 0, "security": 5, "stability": -10},
                 "outcomeStatus": "PARCHE TEMPORAL",
-                "reaction": "Evitaste el accidente, pero el equipo perdió velocidad en tareas repetitivas.",
+                "reaction": "Evitaste el susto hoy, pero el equipo perdió mucha velocidad al construir en AWS.",
                 "awsServices": ["Agent Toolkit for AWS", "AWS CDK"],
                 "awsLesson": (
-                    "La clave no es evitar agentes, sino darles un proyecto aislado, "
-                    "credenciales temporales y aprobación explícita sobre el plan."
+                    "Los agentes de IA son seguros cuando trabajan en un proyecto aislado, "
+                    "con credenciales temporales, guardarraíles IAM y aprobación explícita del plan."
                 ),
             },
         ],
@@ -865,8 +1033,8 @@ SCENARIOS = [
 SCENARIOS_BY_ID = {item["id"]: item for item in SCENARIOS}
 
 GAME_OVER_HEADLINES = {
-    "budget": "ÚLTIMA HORA: Startup quema todo su presupuesto en la nube antes de terminar la semana",
-    "security": "ÚLTIMA HORA: Brecha crítica obliga a suspender operaciones de la startup",
+    "budget": "ÚLTIMA HORA: Startup quema todo su presupuesto en AWS antes de cerrar la semana",
+    "security": "ÚLTIMA HORA: Brecha crítica obliga a suspender operaciones de NovaCloud",
     "stability": "ÚLTIMA HORA: Caída prolongada deja la aplicación sin usuarios activos",
 }
 
@@ -877,27 +1045,53 @@ def utc_today_str() -> str:
 
 
 def select_scenarios(mode: str, date_str: str) -> list[dict]:
-    """Selecciona 8 crisis (2 por pilar) y mezcla orden de turnos y opciones."""
+    """Devuelve 8 alertas (6 dias) en Rutina diaria o 3 alertas rapidas en Practica Previa."""
     by_pillar: dict[str, list[dict]] = {}
     for scenario in SCENARIOS:
         by_pillar.setdefault(scenario["pillar"], []).append(scenario)
 
-    # Semilla diaria fija para que el Reto del Dia sea igual y justo para todos.
-    selector_rng = random.Random(f"cloudburn-{date_str}") if mode == "daily" else random.Random()
-    chosen: list[dict] = []
+    shuffle_rng = random.Random()
+
+    if mode == "free":
+        pillars = shuffle_rng.sample(["security", "finops", "compute", "data_ai"], FREE_INCIDENTS)
+        chosen = [shuffle_rng.choice(by_pillar[pillar]) for pillar in pillars]
+        prepared = []
+        for idx, scenario in enumerate(chosen):
+            options_copy = [dict(opt) for opt in scenario["options"]]
+            shuffle_rng.shuffle(options_copy)
+            prepared.append(
+                {
+                    **scenario,
+                    "dayNumber": idx + 1,
+                    "dayName": "PRÁCTICA",
+                    "betoIntro": PRACTICE_INTROS[idx],
+                    "options": options_copy,
+                }
+            )
+        return prepared
+
+    selector_rng = random.Random(f"cloudburn-{date_str}")
+    chosen = []
     for pillar in ("security", "finops", "compute", "data_ai"):
         pool = list(by_pillar[pillar])
         chosen.extend(selector_rng.sample(pool, 2))
 
-    # Mezcla independiente por jugador para evitar memorizar posiciones A/B/C.
-    shuffle_rng = random.Random()
     shuffle_rng.shuffle(chosen)
 
     prepared = []
-    for scenario in chosen:
+    for idx, scenario in enumerate(chosen):
         options_copy = [dict(opt) for opt in scenario["options"]]
         shuffle_rng.shuffle(options_copy)
-        prepared.append({**scenario, "options": options_copy})
+        slot = WEEK_SCHEDULE[idx]
+        prepared.append(
+            {
+                **scenario,
+                "dayNumber": slot["dayNumber"],
+                "dayName": slot["dayName"],
+                "betoIntro": slot["betoIntro"],
+                "options": options_copy,
+            }
+        )
     return prepared
 
 
@@ -917,8 +1111,11 @@ def rank_for_score(score: int, survived: bool) -> tuple[str, str]:
     return "SOBREVIVIENTE DE GUARDIA", "SOBREVIVIENTE"
 
 
-def evaluate_run(decisions: list[dict], elapsed_seconds: int) -> dict:
-    """Recalcula barras, supervivencia y puntaje en el servidor para evitar trampas."""
+def evaluate_run(decisions: list[dict], elapsed_seconds: int, mode: str = "daily") -> dict:
+    """Recalcula barras, supervivencia y puntaje en el servidor segun el modo jugado."""
+    expected_incidents = FREE_INCIDENTS if mode == "free" else DAILY_INCIDENTS
+    total_days = FREE_INCIDENTS if mode == "free" else TOTAL_DAYS
+
     stats = {
         "budget": INITIAL_STAT,
         "security": INITIAL_STAT,
@@ -930,7 +1127,7 @@ def evaluate_run(decisions: list[dict], elapsed_seconds: int) -> dict:
     failed_metric = None
     verified_decisions = []
 
-    for index, decision in enumerate(decisions[:DAYS_PER_RUN], start=1):
+    for index, decision in enumerate(decisions[:expected_incidents]):
         scenario = SCENARIOS_BY_ID.get(decision.get("scenarioId", ""))
         if not scenario:
             raise ValueError(f"Escenario desconocido: {decision.get('scenarioId')}")
@@ -941,6 +1138,14 @@ def evaluate_run(decisions: list[dict], elapsed_seconds: int) -> dict:
         )
         if not option:
             raise ValueError(f"Opción desconocida en {scenario['id']}")
+
+        if mode == "free":
+            day_number = index + 1
+            day_name = f"ALERTA {index + 1}"
+        else:
+            slot = WEEK_SCHEDULE[index]
+            day_number = slot["dayNumber"]
+            day_name = slot["dayName"]
 
         effects = option["effects"]
         for metric in ("budget", "security", "stability"):
@@ -955,7 +1160,9 @@ def evaluate_run(decisions: list[dict], elapsed_seconds: int) -> dict:
 
         verified_decisions.append(
             {
-                "day": index,
+                "incident": index + 1,
+                "day": day_number,
+                "dayName": day_name,
                 "scenarioId": scenario["id"],
                 "title": scenario["title"],
                 "optionId": option["id"],
@@ -964,27 +1171,32 @@ def evaluate_run(decisions: list[dict], elapsed_seconds: int) -> dict:
             }
         )
 
-        # Verifica derrota inmediata si alguna barra llega a cero.
         for metric in ("budget", "security", "stability"):
             if stats[metric] <= 0:
                 survived = False
-                failed_day = index
+                failed_day = day_number
                 failed_metric = metric
                 break
         if not survived:
             break
 
-    if len(verified_decisions) < DAYS_PER_RUN and survived:
+    if len(verified_decisions) < expected_incidents and survived:
         survived = False
-        failed_day = len(verified_decisions)
+        failed_day = verified_decisions[-1]["day"] if verified_decisions else 1
         failed_metric = min(stats, key=stats.get)
+
+    days_completed = (
+        total_days
+        if survived
+        else (failed_day or (verified_decisions[-1]["day"] if verified_decisions else 1))
+    )
 
     avg_stat = round((stats["budget"] + stats["security"] + stats["stability"]) / 3)
     base_score = quality_points + (avg_stat * 3)
 
     balance_bonus = 0
     speed_bonus = 0
-    if survived:
+    if survived and mode == "daily":
         min_stat = min(stats.values())
         if min_stat >= 65:
             balance_bonus = 120
@@ -1006,7 +1218,9 @@ def evaluate_run(decisions: list[dict], elapsed_seconds: int) -> dict:
 
     return {
         "survived": survived,
-        "daysCompleted": len(verified_decisions),
+        "totalDays": total_days,
+        "daysCompleted": days_completed,
+        "incidentsCompleted": len(verified_decisions),
         "failedDay": failed_day,
         "failedMetric": failed_metric,
         "gameOverHeadline": GAME_OVER_HEADLINES.get(failed_metric) if not survived else None,
