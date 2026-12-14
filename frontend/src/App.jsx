@@ -9,6 +9,7 @@ import {
   fetchLeaderboard,
   fetchScenarios,
   fetchStats,
+  requestPostMortem,
   submitRun,
 } from "./services/api.js";
 
@@ -65,6 +66,7 @@ export default function App() {
   const [error, setError] = useState("");
 
   const [runResult, setRunResult] = useState(null);
+  const [postMortem, setPostMortem] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(true);
   const [communityStats, setCommunityStats] = useState(null);
@@ -122,6 +124,7 @@ export default function App() {
       setTurnSeconds(0);
       setElapsedSeconds(0);
       setRunResult(null);
+      setPostMortem(null);
       setScreen("welcome");
     } catch (err) {
       setError(`No se pudo cargar la partida: ${err.message}`);
@@ -178,13 +181,26 @@ export default function App() {
       });
       setRunResult(result);
 
+      const postMortemPromise = requestPostMortem({
+        mode,
+        survived: result.survived,
+        failedMetric: result.failedMetric,
+        finalStats: result.finalStats,
+        decisions: result.verifiedDecisions || decisions,
+      }).catch(() => null);
+
       if (mode === "daily") {
-        const [lbData, statsData] = await Promise.all([
+        const [pmData, lbData, statsData] = await Promise.all([
+          postMortemPromise,
           fetchLeaderboard(10).catch(() => ({ entries: [] })),
           fetchStats().catch(() => null),
         ]);
+        setPostMortem(pmData);
         setLeaderboard(lbData.entries || []);
         setCommunityStats(statsData);
+      } else {
+        const pmData = await postMortemPromise;
+        setPostMortem(pmData);
       }
       setScreen("report");
     } catch (err) {
@@ -279,6 +295,7 @@ export default function App() {
       {screen === "report" && runResult && (
         <FinalReportScreen
           runResult={runResult}
+          postMortem={postMortem}
           leaderboard={leaderboard}
           stats={communityStats}
           hintsUsed={hintsUsed}

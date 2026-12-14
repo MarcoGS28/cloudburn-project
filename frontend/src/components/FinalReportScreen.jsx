@@ -42,8 +42,15 @@ function buildTacticalPostMortem(runResult) {
   return { bestMove, biggestRisk, awsTip };
 }
 
+function postMortemBadgeText(source) {
+  if (source === "bedrock") return "AMAZON BEDROCK · NOVA LITE";
+  if (source === "bedrock-cache") return "AMAZON BEDROCK · CACHÉ DYNAMODB";
+  return "AWS LAMBDA · RESPALDO BEDROCK";
+}
+
 export default function FinalReportScreen({
   runResult,
+  postMortem: remotePostMortem,
   leaderboard,
   stats,
   hintsUsed,
@@ -54,7 +61,8 @@ export default function FinalReportScreen({
   const survived = runResult.survived;
   const totalDays = runResult.totalDays || 6;
   const finalStats = runResult.finalStats || { budget: 0, security: 0, stability: 0 };
-  const postMortem = buildTacticalPostMortem(runResult);
+  const postMortem = remotePostMortem || buildTacticalPostMortem(runResult);
+  const sourceBadge = postMortemBadgeText(remotePostMortem?.source);
 
   const budgetPalette = getMetricPalette(finalStats.budget, "light");
   const securityPalette = getMetricPalette(finalStats.security, "light");
@@ -228,7 +236,7 @@ export default function FinalReportScreen({
               </h2>
             </div>
             <span className="rounded bg-[#1E1C14] px-2.5 py-1 font-mono text-[11px] font-bold text-[#F6F0E3]">
-              MOTOR DE ANÁLISIS AWS
+              {sourceBadge}
             </span>
           </div>
 

@@ -38,3 +38,10 @@ export function fetchLeaderboard(limit = 10) {
 export function fetchStats() {
   return requestJson("/stats");
 }
+
+export function requestPostMortem(payload) {
+  return requestJson("/postmortem", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
