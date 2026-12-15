@@ -73,7 +73,7 @@ flowchart LR
 | --- | --- | --- |
 | **Amazon S3** | Aloja el build estático del frontend. | Bucket privado (`BlockPublicAccess.BLOCK_ALL`), cifrado administrado y SSL obligatorio. |
 | **Amazon CloudFront** | Entrega HTTPS global del sitio. | Conecta a S3 únicamente por Origin Access Control (OAC); dentro de capa gratuita. |
-| **API Gateway (HTTP API)** | Expone los 6 endpoints REST de la API. | Menor latencia y costo que REST API clásico; CORS configurado por origen. |
+| **API Gateway (HTTP API)** | Expone los 6 endpoints REST de la API. | Menor latencia y costo que REST API clásico; CORS habilitado para `GET`, `POST` y `OPTIONS`. |
 | **AWS Lambda (Python 3.12, arm64)** | Dos funciones desacopladas de `128 MB`. | Sin servidores ociosos; usa el `boto3` nativo del runtime. |
 | **Amazon DynamoDB** | Dos tablas On-Demand (`CloudBurnRuns` y `CloudBurnAiCache`). | Sin capacidad fija por hora; métricas globales con contadores atómicos sin `Scan`. |
 | **Amazon Bedrock** | Diagnóstico final vía `Converse API` (`amazon.nova-lite-v1:0`). | IAM acotado al ARN exacto del modelo, `maxTokens: 350`, caché en DynamoDB y respaldo automático en Lambda ante `ThrottlingException`. |
