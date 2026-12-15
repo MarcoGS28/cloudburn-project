@@ -1,6 +1,6 @@
 """Lambda principal de CloudBurn: escenarios, registro de partidas, ranking y telemetria."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import json
 import os
@@ -237,18 +237,62 @@ def handle_post_run(body_str: str) -> dict:
     )
 
 
+def fetch_recent_entries(base_date_str: str, limit: int = 20, lookback_days: int = 7) -> list[dict]:
+    """Reune el mejor puntaje por alias de los ultimos dias usando Query por fecha (sin Scan)."""
+    try:
+        base_date = datetime.strptime(base_date_str, "%Y-%m-%d").date()
+    except ValueError:
+        base_date = datetime.now(timezone.utc).date()
+
+    best_by_alias: dict[str, dict] = {}
+    for offset in range(1, lookback_days + 1):
+        past_date = (base_date - timedelta(days=offset)).isoformat()
+        response = _runs_table.query(
+            KeyConditionExpression=Key("pk").eq(f"DAILY#{past_date}"),
+            ScanIndexForward=False,
+            Limit=100,
+        )
+        for item in response.get("Items", []):
+            alias = str(item.get("alias", "operador_anon"))
+            alias_key = alias.strip().lower()
+            score = int(item.get("score", 0))
+            current = best_by_alias.get(alias_key)
+            if current is None or score > current["score"]:
+                best_by_alias[alias_key] = {
+                    "runId": item.get("runId"),
+                    "alias": alias,
+                    "rankTitle": item.get("rankTitle"),
+                    "rankShort": item.get("rankShort"),
+                    "score": score,
+                    "survived": item.get("survived", False),
+                    "createdAt": item.get("createdAt"),
+                }
+
+    ranked = sorted(
+        best_by_alias.values(),
+        key=lambda e: (-e["score"], str(e.get("createdAt") or "")),
+    )[:limit]
+    return [{"pos": idx, **entry} for idx, entry in enumerate(ranked, start=1)]
+
+
 def handle_get_leaderboard(query_params: dict) -> dict:
     if not _runs_table:
         return json_response(500, {"error": "Tabla DynamoDB no configurada."})
 
-    date_str = query_params.get("date") or utc_today_str()
+    requested_date = query_params.get("date")
+    date_str = requested_date or utc_today_str()
     try:
         limit = max(1, min(50, int(query_params.get("limit", 20))))
     except ValueError:
         limit = 20
 
     entries = fetch_deduped_daily_entries(date_str, limit=limit)
-    return json_response(200, {"date": date_str, "entries": entries})
+    scope = "daily"
+    if not entries and not requested_date:
+        entries = fetch_recent_entries(date_str, limit=limit, lookback_days=7)
+        scope = "recent"
+
+    return json_response(200, {"date": date_str, "scope": scope, "entries": entries})
 
 
 def handle_get_stats() -> dict:
